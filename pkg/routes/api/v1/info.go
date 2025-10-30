@@ -28,6 +28,7 @@ import (
 	"code.vikunja.io/api/pkg/modules/migration/trello"
 	vikunja_file "code.vikunja.io/api/pkg/modules/migration/vikunja-file"
 	"code.vikunja.io/api/pkg/version"
+	superProductivity "code.vikunja.io/api/pkg/modules/migration/super-productivity"
 
 	"github.com/labstack/echo/v4"
 )
@@ -106,6 +107,7 @@ func Info(c echo.Context) error {
 		AvailableMigrators: []string{
 			(&vikunja_file.FileMigrator{}).Name(),
 			(&ticktick.Migrator{}).Name(),
+			(&superProductivity.FileMigrator{}).Name(),
 		},
 		Legal: legalInfo{
 			ImprintURL:       config.LegalImprintURL.GetString(),

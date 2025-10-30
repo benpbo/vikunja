@@ -4,6 +4,7 @@ import trelloIcon from './icons/trello.svg?url'
 import microsoftTodoIcon from './icons/microsoft-todo.svg?url'
 import vikunjaFileIcon from './icons/vikunja-file.png?url'
 import tickTickIcon from './icons/ticktick.svg?url'
+import superProductivityIcon from './icons/super-productivity.png'
 
 export interface Migrator {
 	id: string
@@ -49,4 +50,10 @@ export const MIGRATORS = {
 		icon: tickTickIcon as string,
 		isFileMigrator: true,
 	},
+	'super-productivity': {
+		id: 'super-productivity',
+		name: 'Super Productivity',
+		icon: superProductivityIcon as string,
+		isFileMigrator: true,
+	}
 } as const satisfies IMigratorRecord
