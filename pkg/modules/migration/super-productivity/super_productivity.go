@@ -3,8 +3,12 @@ package superProductivity
 import (
 	"encoding/json"
 	"io"
+	"maps"
+	"slices"
 
 	"code.vikunja.io/api/pkg/log"
+	"code.vikunja.io/api/pkg/models"
+	"code.vikunja.io/api/pkg/modules/migration"
 	"code.vikunja.io/api/pkg/user"
 )
 
@@ -60,16 +64,34 @@ func (v *FileMigrator) Migrate(user *user.User, file io.ReaderAt, size int64) er
 	json.NewDecoder(reader).Decode(&backup)
 	log.Debugf(logPrefix + "Decoded backup")
 
-	// Log the imported data
-	for _, t := range backup.Data.TasksCollection.Entities {
+	vikunjaTasks := convertSuperProductivityToVikunja(&backup.Data)
+
+	return migration.InsertFromStructure(vikunjaTasks, user)
+}
+
+func convertSuperProductivityToVikunja(backup *backupData) (result []*models.ProjectWithTasksAndBuckets) {
+	projects := make(map[string]*models.ProjectWithTasksAndBuckets, len(backup.ProjectsCollection.Entities))
+	for i, p := range backup.ProjectsCollection.Entities {
+		log.Debugf(logPrefix+"Project %s (%s)", p.Title, p.Id)
+		projects[i] = &models.ProjectWithTasksAndBuckets{
+			Project: models.Project{
+				ID:    0, // TODO: Determine id
+				Title: p.Title,
+			},
+		}
+	}
+
+	// TODO: Set tasks to `projects[i].Tasks`
+	for _, t := range backup.TasksCollection.Entities {
 		log.Debugf(logPrefix+"Task %s (%s): %+v", t.Title, t.Id, t)
 	}
-	for _, p := range backup.Data.ProjectsCollection.Entities {
-		log.Debugf(logPrefix+"Project %s (%s)", p.Title, p.Id)
-	}
-	for _, tg := range backup.Data.TagsCollection.Entities {
+
+	// TODO: For each task set labels based on tags
+	for _, tg := range backup.TagsCollection.Entities {
 		log.Debugf(logPrefix+"Tag %s (%s)", tg.Title, tg.Id)
 	}
 
-	return nil
+	p := slices.Collect(maps.Values(projects))
+
+	return p
 }
