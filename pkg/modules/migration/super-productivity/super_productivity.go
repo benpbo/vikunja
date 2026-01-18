@@ -32,8 +32,8 @@ type taskEntity struct {
 	Id        string   `json:"id"`
 	Title     string   `json:"title"`
 	Notes     string   `json:"notes"`
-	TagIDs    []string `json:"tagIds"`
-	ProjectID string   `json:"projectId"`
+	TagIds    []string `json:"tagIds"`
+	ProjectId string   `json:"projectId"`
 }
 
 type projectEntity struct {
@@ -70,25 +70,49 @@ func (v *FileMigrator) Migrate(user *user.User, file io.ReaderAt, size int64) er
 }
 
 func convertSuperProductivityToVikunja(backup *backupData) (result []*models.ProjectWithTasksAndBuckets) {
+	labels := make(map[string]*models.Label)
+	for _, tg := range backup.TagsCollection.Entities {
+		log.Debugf(logPrefix+"Tag %s (%s)", tg.Title, tg.Id)
+		labels[tg.Id] = &models.Label{
+			Title: tg.Title,
+		}
+	}
+
 	projects := make(map[string]*models.ProjectWithTasksAndBuckets, len(backup.ProjectsCollection.Entities))
 	for i, p := range backup.ProjectsCollection.Entities {
 		log.Debugf(logPrefix+"Project %s (%s)", p.Title, p.Id)
-		projects[i] = &models.ProjectWithTasksAndBuckets{
+		project := models.ProjectWithTasksAndBuckets{
 			Project: models.Project{
 				ID:    0, // TODO: Determine id
 				Title: p.Title,
 			},
+			Tasks: make([]*models.TaskWithComments, 0, len(p.TaskIds)),
 		}
-	}
 
-	// TODO: Set tasks to `projects[i].Tasks`
-	for _, t := range backup.TasksCollection.Entities {
-		log.Debugf(logPrefix+"Task %s (%s): %+v", t.Title, t.Id, t)
-	}
+		for j, taskId := range p.TaskIds {
+			spTask, ok := backup.TasksCollection.Entities[taskId]
+			if !ok {
+				log.Warningf(logPrefix+"Couldn't find project %s task with id %s", p.Title, taskId)
+				continue
+			}
 
-	// TODO: For each task set labels based on tags
-	for _, tg := range backup.TagsCollection.Entities {
-		log.Debugf(logPrefix+"Tag %s (%s)", tg.Title, tg.Id)
+			log.Debugf(logPrefix+"Task %s (%s): %+v", spTask.Title, spTask.Id, spTask)
+			task := &models.TaskWithComments{
+				Task: models.Task{
+					Title:       spTask.Title,
+					Description: spTask.Notes,
+					Labels:      make([]*models.Label, 0, len(spTask.TagIds)),
+				},
+			}
+
+			for k, tagId := range spTask.TagIds {
+				task.Labels[k] = labels[tagId]
+			}
+
+			project.Tasks[j] = task
+		}
+
+		projects[i] = &project
 	}
 
 	p := slices.Collect(maps.Values(projects))
